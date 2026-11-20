@@ -60,6 +60,7 @@ struct ResultsInfo
     bool levelUp = false;
     float levelProgress = 0.0f;                           // 0..1 on the level bar
     bool online = false;                                  // offers RETURN TO LOBBY as well
+    std::string againLabel;                               // when not empty, what the RACE AGAIN button says (racing a saved race: "RACE THE REPLAY AGAIN")
     bool again = false;                                   // the modern flow, offline: RACE AGAIN (the same track, laps and weapons) and CHOOSE ANOTHER TRACK
     bool reducedMotion = false;
     std::function<void(Sound)> sound;

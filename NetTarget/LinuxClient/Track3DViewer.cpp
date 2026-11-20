@@ -4709,6 +4709,10 @@ PostRaceChoice RunPostRaceScreen(SDL2GraphicsBackend& graphics, MR_VideoBuffer& 
         info.finishTime = finishText;
         info.bestLap = bestLapText;
         info.position = std::to_string(pRank) + " / " + std::to_string(std::max(1, pPlayerCount));
+        if (g_replayField.Active() && !pWasOnline && pPlayerCount > 1) {   // a race against a saved race: the card says how it went against it, and offers it again
+            info.againLabel = "RACE THE REPLAY AGAIN";
+            info.subtitle = pRank == 1 ? "You beat the saved race." : "You finished " + std::to_string(pRank) + " of " + std::to_string(pPlayerCount) + " against the saved race.";
+        }
         if (pBests != nullptr && pBests->Any()) {
             if (pBests->newRaceBest) {
                 if (pBests->hadRaceBest) { FormatRaceTime(static_cast<MR_SimulationTime>(pBests->previousRace), previousText, sizeof(previousText)); std::snprintf(lineText, sizeof(lineText), "NEW PERSONAL BEST!  (was %s)", previousText); }
@@ -12759,6 +12763,20 @@ int RunClient(int argc, char** argv)
     HoverNetTutorial::Tutorial tutorial;   // the practice race with a coach (Settings > Tutorial); see Tutorial.h
     bool tutorialStarting = false;
     // Create the first gameplay session only after Local Play has selected it.
+    // Racing a saved race: the player starts on the first grid place the replay's players do not use (the same place as the first of them if the track has no more).
+    auto placeAmongGhosts = [&](std::size_t ghostCount) {
+        if (mainCharacter == nullptr || session.Level() == nullptr) return;
+        MR_Level* raceLevel = session.Level();
+        const int mySlot = ghostCount < static_cast<std::size_t>(raceLevel->GetPlayerCount()) ? static_cast<int>(ghostCount) : 0;
+        const int myRoom = raceLevel->GetStartingRoom(mySlot);
+        if (myRoom < 0 || myRoom >= raceLevel->GetRoomCount()) return;
+        mainCharacter->mPosition = raceLevel->GetStartingPos(mySlot);
+        mainCharacter->SetOrientation(raceLevel->GetStartingOrientation(mySlot));
+        mainCharacter->mRoom = myRoom;
+        for (int roomIndex = 0; roomIndex < raceLevel->GetRoomCount(); ++roomIndex)
+            for (MR_FreeElementHandle handle = raceLevel->GetFirstFreeElement(roomIndex); handle != nullptr; handle = MR_Level::GetNextFreeElement(handle))
+                if (MR_Level::GetFreeElement(handle) == mainCharacter) { raceLevel->MoveElement(handle, myRoom); return; }
+    };
     auto loadLocalRace = [&](const std::string& newTrackName, int newLaps, bool newWeapons) -> bool {
 #if defined(HOVERNET_GAME2_PLAYER) && defined(HOVERNET_AUTH)
         if (!keepAuthForLoad) endAuthRace();
@@ -12800,6 +12818,7 @@ int RunClient(int argc, char** argv)
         if (rememberLocal) { lastLocal.track = newTrackName; lastLocal.laps = newLaps; lastLocal.weapons = newWeapons; lastLocal.valid = true; }
         else lastLocal.valid = false;
         session.SetSimulationTime(-6000);
+        if (g_replayField.Active()) placeAmongGhosts(g_replayField.runs.size());   // (a restart of a race against a saved race keeps its ghosts, and the same place on the grid)
         room = mainCharacter->mRoom;
         camera = mainCharacter->mPosition;
         camera.mZ += 700;
@@ -13101,18 +13120,7 @@ int RunClient(int argc, char** argv)
             g_replayField.Clear();
             const bool raceLoaded = loadLocalRace(field.track, field.laps, field.weapons);
             if (!raceLoaded) return "Could not load the replay's track.";
-            // the player starts on the first grid place the replay's players do not use (the same place as the first of them if the track has no more)
-            MR_Level* raceLevel = session.Level();
-            const int mySlot = field.runs.size() < static_cast<std::size_t>(raceLevel->GetPlayerCount()) ? static_cast<int>(field.runs.size()) : 0;
-            const int myRoom = raceLevel->GetStartingRoom(mySlot);
-            if (myRoom >= 0 && myRoom < raceLevel->GetRoomCount() && mainCharacter != nullptr) {
-                mainCharacter->mPosition = raceLevel->GetStartingPos(mySlot);
-                mainCharacter->SetOrientation(raceLevel->GetStartingOrientation(mySlot));
-                mainCharacter->mRoom = myRoom;
-                for (int roomIndex = 0; roomIndex < raceLevel->GetRoomCount(); ++roomIndex)
-                    for (MR_FreeElementHandle handle = raceLevel->GetFirstFreeElement(roomIndex); handle != nullptr; handle = MR_Level::GetNextFreeElement(handle))
-                        if (MR_Level::GetFreeElement(handle) == mainCharacter) { raceLevel->MoveElement(handle, myRoom); break; }
-            }
+            placeAmongGhosts(field.runs.size());
             const int count = static_cast<int>(field.runs.size());
             g_replayField = std::move(field);
             session.AddMessage(("Racing the " + std::to_string(count) + (count == 1 ? " player" : " players") + " of a saved race: they are ghosts, and you cannot touch them").c_str());
@@ -14732,10 +14740,19 @@ int RunClient(int argc, char** argv)
                 gHoverNetInRace = 0;
 #endif
                 PlayMusic(MusicTrack::eMenu);
+                // Racing a saved race: the players of that race are in the field. A ghost is ahead of you if it finished with a better time (a ghost that never finished is behind), so the card says where you
+                // came among all of them (the XP below is not changed: it counts the race itself).
+                int cardRank = session.GetRank(mainCharacter), cardPlayers = session.GetNbPlayers();
+                if (!raceWasOnline && g_replayField.Active() && g_replayField.track == (currentTrackName.empty() ? initialTrackName : currentTrackName) && g_replayField.laps == session.GetNbLap()) {
+                    for (const GhostRun& ghost : g_replayField.runs) {
+                        ++cardPlayers;
+                        if (ghost.finishMs > 0 && ghost.finishMs < finishTotalTime) ++cardRank;
+                    }
+                }
                 const PostRaceChoice resultChoice = RunPostRaceScreen(
                     graphics, buffer, viewport, *menuFontHandle->GetSprite(),
                     finishTotalTime, finishBestLap,
-                    session.GetRank(mainCharacter), session.GetNbPlayers(),
+                    cardRank, cardPlayers,
                     frameLimit < 0 ? -1 : 2, &finishBests,
                     raceWasOnline
 #if defined(HOVERNET_AUTH)

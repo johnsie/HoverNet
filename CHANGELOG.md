@@ -4,6 +4,14 @@ All notable changes to HoverNet. Versions are the `vX.Y.Z` git tags the release
 pipelines build from. See [Releasing](docs/releasing.md) for how a release is made
 and how to roll one back.
 
+## 2.3.85 - 2026-11-19
+
+_Released at the owner's request. Run on this build (Linux, headless): a race against a two-player replay finished with the test hook, the results card looked at (3 players in the field, button reads RACE THE REPLAY AGAIN); the render golden, camera-rule, replay ghosts, ghost run, replay library screen and main-menu tests (passed). Not run: a race where a ghost really finishes ahead of you (the card's count of ghosts ahead is simple but was not exercised), the rest of the test suite, the web build, Windows._
+
+- **The results card counts the saved race's players**: after racing a replay, Position is where you came among you and all its players (a ghost is ahead of you if it finished in a better time), and the line under VICTORY says how it went against the saved race. Before, it said 1 / 1 and VICTORY whatever the ghosts did. XP is unchanged (it still counts the race itself).
+- **RACE THE REPLAY AGAIN** is the card's first button after a race against a replay (it restarts with the same ghosts, and you start on the same free grid place, not on top of the first ghost).
+- The in-race "Pos 1/1" line still counts only the real race (not changed).
+
 ## 2.3.84 - 2026-11-19
 
 _Released at the owner's request. Run on this build (Linux, headless): the real Watch a Replay button on the main menu opens the replay screen; a RACE button on a saved race starts a race with both ghosts on the grid; screenshot of the screen looked at; the main-menu test script updated for the new button (its first 7 checks passed; the rest of it was stopped at the owner's request and not finished, so the Settings and controls steps it changed are unverified). Not run: the RACE buttons on server replays and Leaderboards (need a server; compiled only), the web build, Windows, a real laptop._

@@ -499,6 +499,7 @@ ResultsChoice RunResults(SDL_Window* pWindow, SDL_Renderer* pRenderer, const Res
     set("opened", pInfo.opened);
     set("unlocked", pInfo.unlocked);
     if (!pInfo.online) if (Rml::Element* lobby = document->GetElementById("lobby")) lobby->SetProperty("display", "none");
+    if (!pInfo.againLabel.empty()) if (Rml::Element* e = document->GetElementById("again")) e->SetInnerRML(Escaped(pInfo.againLabel));
     if (!pInfo.again) { for (const char* id : {"again", "track"}) if (Rml::Element* e = document->GetElementById(id)) e->SetProperty("display", "none"); }
     else if (Rml::Element* menu = document->GetElementById("menu")) menu->SetClass("quiet", true);
     if (pInfo.online) { set("f2what", "lobby"); } else if (pInfo.again) { set("f2what", "race again"); }

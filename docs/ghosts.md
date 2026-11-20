@@ -34,6 +34,7 @@ Nothing is asked about whose craft to follow.
   and room every 48 ms from the start of the countdown to their finish. The new race is not influenced by it: the ghosts are not in the level, cannot hit or be hit, do not change the state hash and
   are not sent anywhere, so racing a replay changes no replay or simulation rule (no rules version bump).
 - **Where you start.** On the first grid place the replay's players do not use (the same place as the first of them if the track has no more).
+- **The results card** counts the saved race's players in the field: you are ahead of a ghost only if you finished with a better time (a ghost that never finished is behind), so "Position 2 / 3" means one ghost beat you. The button says RACE THE REPLAY AGAIN (same ghosts, same grid place). XP and the profile still count the race itself, not the ghosts.
 - **The HUD** shows `Ghost +1.2s` / `Ghost -0.4s`: your gap to the replay's winner.
 - **Restart (F5) keeps the ghosts**; going back to the main menu, or choosing another race, drops them. They are never shown in an online race or a replay.
 - A replay recorded under other rules or on a different version of the track is refused with a message, as when watching.
