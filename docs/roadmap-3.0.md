@@ -265,11 +265,11 @@ frame); and the floating-point parts of the look (sparks, glow) are only promise
 | # | Item | State |
 | --- | --- | --- |
 | 1 | **A switch**: Modern menus (default) or Classic, in Settings and with `HOVERNET_MENU_STYLE`. | **Done.** |
-| 2 | **Continue card** on the main menu: the last race, one click. | **Done.** |
+| 2 | **Continue card** on the main menu: the last race, one click. | **Done, then removed on 20 November 2026** when online came first (see [online-push.md](online-push.md)): the offline door is PRACTICE OFFLINE and opens the race screen. |
 | 3 | **One race screen**: slim cards at the sides (the track's briefing and your best; your craft turning, laps and weapons), the middle left open for the track, one RACE button. | **Done** (`racehub.rml`, `RunRaceScreen`). Open: a mode tab (practice, online, time trial) and bots. |
 | 4 | **Race again** and **Choose another track** on the results screen (offline). | **Done.** (The results card already says when a time beat your best and by how much.) Open: the gap to your ghost; "Next track". |
 | 5 | **Pause menu**: shorter (Controls and Watch a replay are one step away in Settings); a one-key restart. | **Done**: the modern pause menu is shorter and **F5** restarts a local race at once. |
-| 6 | **Online "Race now"** (join the best open race or start one that begins by itself), a **waiting-room lobby** (track card, player cards with ready ticks, chat drawer, countdown), **rematch**. | **Not started.** The lobby is the most complex screen (queues, spectators, private codes) and needs a server to test; the classic lobby is unchanged in both styles. |
+| 6 | **Online "Race now"** (join the best open race or start one that begins by itself), a **waiting-room lobby** (track card, player cards with ready ticks, chat drawer, countdown), **rematch**. | **Race now done** (20 November 2026, [online-push.md](online-push.md)); the waiting-room restyle and rematch are **not started**. The lobby is the most complex screen (queues, spectators, private codes) and needs a server to test; the classic lobby is unchanged in both styles. |
 | 7 | **One look and one navigation** across every screen: a top bar (name, level, craft), a controls-hint bar for keyboard and gamepad, screens that slide, the lobby, Garage and Settings restyled like the new screens. | **Partly done**: the main menu, race screen, results, track browser and download dialog share the new look. Open: the rest. |
 | 8 | **Settings**: Performance, Balanced and Quality presets, changes that apply at once with a "keep these?" revert, a search box. | **Not started.** |
 

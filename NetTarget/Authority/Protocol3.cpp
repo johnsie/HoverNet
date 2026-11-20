@@ -487,6 +487,8 @@ std::vector<std::uint8_t> Encode(const LeagueData& m)
     PutRows(o, m.yearStandings);
     o.U8(static_cast<std::uint32_t>(m.yearWinners.size()));
     for (const LeagueYearWinner& w : m.yearWinners) { o.U16(w.year); o.Str(w.name); o.U16(w.points); }
+    o.Str(m.weekStart);
+    PutRows(o, m.weekRaces);
     return o.b;
 }
 bool Decode(const std::vector<std::uint8_t>& p, LeagueData& m)
@@ -514,6 +516,8 @@ bool Decode(const std::vector<std::uint8_t>& p, LeagueData& m)
         w.year = static_cast<std::uint16_t>(in.U16()); w.name = in.Str(32); w.points = static_cast<std::uint16_t>(in.U16());
         m.yearWinners.push_back(w);
     }
+    m.weekStart = in.Str(10);
+    if (!GetRows(in, m.weekRaces, static_cast<std::uint32_t>(kMaxLeagueRows))) return false;
     return in.Done();
 }
 

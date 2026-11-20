@@ -24,6 +24,7 @@
 			<p id="unlocked" class="gold"></p>
 		</div>
 		<div id="actions" class="reveal">
+			<button id="racenow" class="primary">RACE NOW</button>
 			<button id="again" class="primary">RACE AGAIN</button>
 			<button id="lobby" class="primary">RETURN TO LOBBY</button>
 			<button id="track" class="quiet">CHOOSE ANOTHER TRACK</button>

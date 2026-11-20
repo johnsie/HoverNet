@@ -124,6 +124,21 @@ int main()
         std::remove(path.c_str());
     }
 
+    // The week (Monday 00:00 UTC to Sunday): who completed the most races.
+    {
+        League league;
+        league.Record(At(2026, 10, 11, 23), {Player("Anna", 1, 1), Player("Ben", 2, 2)});        // Sunday: last week
+        league.Record(At(2026, 10, 12, 0), {Player("Anna", 1, 1), Player("Cara", 3, 2)});        // Monday midnight: this week
+        league.Record(At(2026, 10, 13), {Player("Cara", 3, 1), Player("Anna", 1, 2)});
+        league.Record(At(2026, 10, 13), {Player("Anna", 1, 1), Player("Ben", 2, 2)});
+        const Protocol3::LeagueData week = league.Data("", At(2026, 10, 14));
+        Check(week.weekStart == "2026-10-12", "the week starts on Monday");
+        Check(week.weekRaces.size() == 3 && week.weekRaces[0].name == "Anna" && week.weekRaces[0].races == 3 && week.weekRaces[1].name == "Cara" && week.weekRaces[1].races == 2 && week.weekRaces[2].name == "Ben" && week.weekRaces[2].races == 1, "this week's table is sorted by races completed, and last Sunday's race is not in it");
+        Protocol3::LeagueData back;
+        Check(Protocol3::Decode(Protocol3::Encode(week), back) && back.weekStart == week.weekStart && back.weekRaces.size() == 3 && back.weekRaces[0].races == 3, "the week's table survives the network");
+        Check(league.Data("", At(2026, 10, 19, 1)).weekRaces.empty(), "the next Monday starts it again from nothing");
+    }
+
     // Protocol round trip of the answer, and the limits.
     {
         League league;

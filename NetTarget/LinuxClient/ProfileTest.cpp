@@ -8,13 +8,31 @@ namespace { int gFail = 0; void Check(bool ok, const char* what) { std::printf("
 
 int main()
 {
+    {   // offline races are practice: half the XP; online ones count the goals
+        Profile o; RaceResult off; off.finished = true; off.laps = 3; off.online = false;
+        Check(o.Apply(off).xp == (100 + 75) / 2 + 50, "an offline race earns half the XP (the achievement is not halved)");
+        Profile g; RaceResult on; on.finished = true; on.laps = 1; on.online = true; on.players = 2; on.rank = 2; on.day = 20003;
+        Reward a = g.Apply(on);
+        Check(a.goalsDone.size() == 1 && a.goalsDone[0] == "Daily goal" && a.breakdown.find("Daily goal +100") != std::string::npos, "the first online finish of the day completes the daily goal (+100)");
+        a = g.Apply(on);
+        Check(a.goalsDone.empty() && g.Goals(20003)[0].claimed && g.Goals(20003)[1].done == 2, "the daily goal pays once a day, the week's count goes on");
+        on.day = 20004; g.Apply(on); on.day = 20005; g.Apply(on); on.day = 20006; a = g.Apply(on);
+        Check(a.goalsDone.size() == 2 && a.goalsDone[1] == "Weekly goal: 5 races", "five online finishes in a week complete the weekly goal");
+        on.rank = 1; on.day = 20006; a = g.Apply(on);
+        Check(a.goalsDone.size() == 1 && a.goalsDone[0] == "Weekly goal: a win", "an online win completes the weekly win goal");
+        Check(g.Goals(20003 + 14)[1].done == 0 && !g.Goals(20003 + 14)[0].claimed, "a later week starts the goals again");
+        Check(g.Apply(off).goalsDone.empty(), "offline races never count for the goals");
+        const std::string gp = std::string(std::getenv("TMPDIR") ? std::getenv("TMPDIR") : "/tmp") + "/hovernet_profile_goals";
+        Profile h; g.Save(gp); h.Load(gp); std::remove(gp.c_str());
+        Check(h.weekFinishes == g.weekFinishes && h.weekWinClaimed && h.dayClaimed && h.goalWeek == g.goalWeek, "the goals' progress is saved and loaded");
+    }
     Check(Profile::LevelForXp(0) == 1 && Profile::LevelForXp(199) == 1 && Profile::LevelForXp(200) == 2 && Profile::LevelForXp(599) == 2 && Profile::LevelForXp(600) == 3, "levels come at 0, 200, 600, 1200 XP");
     Profile p;
     RaceResult solo; solo.finished = true; solo.laps = 3;
     Reward r = p.Apply(solo);
-    Check(r.xp == 100 + 75 + 50 && p.races == 1 && p.finishes == 1 && p.Has(eFirstFinish) && r.unlocked.size() == 1, "a solo three-lap finish earns 175 XP and the first-finish achievement (+50)");
+    Check(r.xp == (100 + 75) / 2 + 50 && p.races == 1 && p.finishes == 1 && p.Has(eFirstFinish) && r.unlocked.size() == 1, "a solo three-lap finish (offline: half) earns 87 XP and the first-finish achievement (+50)");
     r = p.Apply(solo);
-    Check(r.xp == 175 && r.unlocked.empty(), "the same again earns no second achievement");
+    Check(r.xp == 87 && r.unlocked.empty(), "the same again earns no second achievement");
     RaceResult win; win.finished = true; win.laps = 2; win.rank = 1; win.players = 4; win.online = true; win.newRaceBest = true;
     r = p.Apply(win);
     Check(p.wins == 1 && p.podiums == 1 && p.Has(eWinner) && p.Has(ePodium) && p.Has(eOnlineRacer) && p.Has(eNewBest), "an online win with a new best earns winner, podium, online and best");

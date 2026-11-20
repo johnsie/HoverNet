@@ -24,8 +24,9 @@
 			<button id="quick" class="primary hide">RACE</button>
 		</div>
 		<div class="glow"><button id="online" class="primary">RACE ONLINE</button></div>
-		<p class="pitch">Race real players. Climb the ranks.</p>
-		<button id="offline" class="quiet primary">PRACTICE OFFLINE</button>
+		<p id="pitch" class="pitch">Race real players. Climb the ranks.</p>
+		<div id="goals" class="hide"></div>
+		<button id="offline" class="quiet">PRACTICE OFFLINE</button>
 		<div class="grid">
 			<button id="leaderboards">Leaderboards</button>
 			<button id="garage">Garage</button>

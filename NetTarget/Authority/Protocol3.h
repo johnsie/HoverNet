@@ -187,6 +187,8 @@ struct LeagueData
     std::uint16_t currentYear = 0;
     std::vector<LeagueRow> yearStandings;            // this year so far, best first
     std::vector<LeagueYearWinner> yearWinners;       // finished years, newest first
+    std::string weekStart;                           // "YYYY-MM-DD": the Monday (UTC) the current week began
+    std::vector<LeagueRow> weekRaces;                // this week, the most races completed first (points and wins are the league's)
 };
 struct Chat { std::string text; };
 struct ChatMessage { std::string name; std::string text; bool fromServer = false; };

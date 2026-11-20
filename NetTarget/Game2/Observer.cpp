@@ -1,4 +1,4 @@
-// HoverNet modification notice: Modified for HoverNet; latest recorded change 2026-11-19.
+// HoverNet modification notice: Modified for HoverNet; latest recorded change 2026-11-20.
 // See repository history for authorship and detailed changes.
 // Observer.cpp
 //
@@ -1409,6 +1409,26 @@ void MR_Observer::Render3DView( const MR_ClientSession* pSession, const MR_MainC
                pSession->ConvertMapCoordinate( lX, lY, lMapScaling );
 
                lHoverIcons->Blt( lX+lMargin, lY+lMargin, &m3DView, MR_Sprite::eCenter, MR_Sprite::eCenter, ( lPlayer->GetHoverId() )%lNbIcons, lIconsScaling );
+            }
+         }
+
+         // Ghost crafts (a recorded run or the players of a replay being raced) are marked too, so you know where they are.
+         std::vector<const MR_MainCharacter*> lGhostMarks( mExtraGhosts );
+         if( mGhost != NULL )
+         {
+            lGhostMarks.push_back( mGhost );
+         }
+         for( size_t lGhostIndex = 0; lGhostIndex < lGhostMarks.size(); lGhostIndex++ )
+         {
+            const MR_MainCharacter* lGhostCraft = lGhostMarks[ lGhostIndex ];
+            if( lGhostCraft != NULL && lGhostCraft != pViewingCharacter && lNbIcons > 0 )
+            {
+               int lX = lGhostCraft->mPosition.mX;
+               int lY = lGhostCraft->mPosition.mY;
+
+               pSession->ConvertMapCoordinate( lX, lY, lMapScaling );
+
+               lHoverIcons->Blt( lX+lMargin, lY+lMargin, &m3DView, MR_Sprite::eCenter, MR_Sprite::eCenter, ( lGhostCraft->GetHoverId() )%lNbIcons, lIconsScaling );
             }
          }
       }

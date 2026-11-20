@@ -301,6 +301,14 @@ Choice RunMainMenu(SDL_Window* pWindow, SDL_Renderer* pRenderer, const MainMenuI
         }
         if (!pInfo.offlineLabel.empty()) if (Rml::Element* e = document->GetElementById("offline")) e->SetInnerRML(Escaped(pInfo.offlineLabel));
     }
+    if (!pInfo.onlineLabel.empty()) if (Rml::Element* e = document->GetElementById("online")) e->SetInnerRML(Escaped(pInfo.onlineLabel));
+    if (!pInfo.pitch.empty()) if (Rml::Element* e = document->GetElementById("pitch")) { e->SetInnerRML(Escaped(pInfo.pitch)); e->SetClass("live", pInfo.pitchLive); }
+    if (Rml::Element* box = document->GetElementById("goals")) {
+        std::string html;
+        for (const auto& goal : pInfo.goals) html += std::string("<p class=\"goal") + (goal.second ? " done" : "") + "\">" + (goal.second ? "[x] " : "[ ] ") + Escaped(goal.first) + "</p>";
+        box->SetInnerRML(html);
+        box->SetClass("hide", pInfo.goals.empty());
+    }
     if (pInfo.tutorialDone) if (Rml::Element* tutorial = document->GetElementById("tutorial")) tutorial->SetClass("quiet", true);
 
     ChooseListener listener(&result, pInfo.sound);
@@ -436,6 +444,7 @@ public:
         if (pEvent.GetId() == Rml::EventId::Mouseover) { if (mSound) mSound(Sound::eHover); return; }
         if (mSound) mSound(Sound::eClick);
         if (id == "lobby") *mResult = ResultsChoice::eLobby;
+        else if (id == "racenow") *mResult = ResultsChoice::eRaceNow;
         else if (id == "menu") *mResult = ResultsChoice::eMainMenu;
         else if (id == "again") *mResult = ResultsChoice::eAgain;
         else if (id == "track") *mResult = ResultsChoice::eNewRace;
@@ -502,14 +511,19 @@ ResultsChoice RunResults(SDL_Window* pWindow, SDL_Renderer* pRenderer, const Res
     if (!pInfo.againLabel.empty()) if (Rml::Element* e = document->GetElementById("again")) e->SetInnerRML(Escaped(pInfo.againLabel));
     if (!pInfo.again) { for (const char* id : {"again", "track"}) if (Rml::Element* e = document->GetElementById(id)) e->SetProperty("display", "none"); }
     else if (Rml::Element* menu = document->GetElementById("menu")) menu->SetClass("quiet", true);
+    if (!pInfo.raceNowLabel.empty()) {   // the way into an online race comes first and is the red button; the others step back
+        if (Rml::Element* e = document->GetElementById("racenow")) e->SetInnerRML(Escaped(pInfo.raceNowLabel));
+        for (const char* id : {"again", "lobby"}) if (Rml::Element* e = document->GetElementById(id)) e->SetClass("quiet", true);
+    }
+    else if (Rml::Element* e = document->GetElementById("racenow")) e->SetProperty("display", "none");
     if (pInfo.online) { set("f2what", "lobby"); } else if (pInfo.again) { set("f2what", "race again"); }
 
     ResultsListener listener(&result, pInfo.sound);
-    for (const char* id : {"again", "lobby", "track", "menu"}) if (Rml::Element* button = document->GetElementById(id)) { button->AddEventListener("click", &listener); button->AddEventListener("mouseover", &listener); }
+    for (const char* id : {"racenow", "again", "lobby", "track", "menu"}) if (Rml::Element* button = document->GetElementById(id)) { button->AddEventListener("click", &listener); button->AddEventListener("mouseover", &listener); }
     document->Show();
-    const char* const order[] = {"again", "lobby", "track", "menu"};   // the order the arrow keys walk the buttons that are shown
+    const char* const order[] = {"racenow", "again", "lobby", "track", "menu"};   // the order the arrow keys walk the buttons that are shown
     auto shown = [&](const char* id) { Rml::Element* e = document->GetElementById(id); return e != nullptr && e->GetProperty<Rml::String>("display") != "none"; };
-    if (Rml::Element* first = document->GetElementById(pInfo.again ? "again" : pInfo.online ? "lobby" : "menu")) first->Focus();
+    if (Rml::Element* first = document->GetElementById(!pInfo.raceNowLabel.empty() ? "racenow" : pInfo.again ? "again" : pInfo.online ? "lobby" : "menu")) first->Focus();
 
     Rml::ElementList reveal;
     document->GetElementsByClassName(reveal, "reveal");

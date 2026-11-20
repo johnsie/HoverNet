@@ -40,6 +40,8 @@ The Leaderboards screen has four tabs: **Records broken**, **All records** (the 
   on the 1st**; the screen also shows the winner of every finished month, this year's standings so far, and the **winner of each finished year**
   (announced when the year ends). The month selector shows the standings of an earlier month.
 
+- **Most races this week.** The Monthly league tab also lists who finished the most races since Monday 00:00 UTC (races that count, as below; the winner and the others alike), most races first, then most wins. It starts again every Monday.
+
 **What counts (the cheat checks, `Authority/League.h`):**
 
 1. At least two players **finished** (someone who stays on the grid or leaves is not a competitor); a race of one scores nothing.

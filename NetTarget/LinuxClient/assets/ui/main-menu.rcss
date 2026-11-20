@@ -115,3 +115,9 @@ button.quit:hover, button.quit:focus { color: #ffffff; background-color: #3a1c25
 .ctrack { font-family: Oxanium; font-size: 28dp; font-weight: bold; color: #ffffff; margin: 0; }
 .cdetail { color: #aab0c8; font-size: 15dp; margin: 2dp 0 12dp 0; }
 #continue button { margin-bottom: 10dp; }
+
+/* the online goals under the big button, and the evening race line when it is live */
+.pitch.live { color: #8ff0b0; }
+#goals { margin: -8dp 0 14dp 0; }
+.goal { font-family: Inter; font-size: 13dp; color: #c3c7da; margin: 0 0 2dp 0; text-align: center; }
+.goal.done { color: #6c7086; }

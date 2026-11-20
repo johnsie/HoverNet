@@ -211,6 +211,38 @@ Protocol3::LeagueData League::Data(const std::string& month, std::int64_t now) c
         if (!table.empty() && table[0].points > 0) { w.name = table[0].name; w.points = table[0].points; }
         data.yearWinners.push_back(w);
     }
+    // This week (Monday 00:00 UTC onwards): who finished the most races that counted.
+    {
+        const std::tm n = Utc(now);
+        const std::int64_t sinceMonday = static_cast<std::int64_t>((n.tm_wday + 6) % 7) * 86400 + n.tm_hour * 3600 + n.tm_min * 60 + n.tm_sec;
+        const std::int64_t weekStart = now - sinceMonday;
+        data.weekStart = Day(weekStart);
+        std::vector<const Row*> thisWeek;
+        for (const Row& r : mRows) if (r.time >= weekStart) thisWeek.push_back(&r);
+        struct Total { std::string name; int points = 0, wins = 0, races = 0; std::int64_t first = 0; };
+        std::map<std::string, Total> totals;
+        for (const Row* r : thisWeek) {
+            Total& t = totals[r->device];
+            if (t.races == 0) t.first = r->time;
+            t.name = r->name;
+            t.points += r->points; t.races += 1; if (r->place == 1 && r->points > 0) t.wins += 1;
+        }
+        std::vector<Total> list;
+        for (const auto& kv : totals) list.push_back(kv.second);
+        std::stable_sort(list.begin(), list.end(), [](const Total& a, const Total& b) {
+            if (a.races != b.races) return a.races > b.races;
+            if (a.wins != b.wins) return a.wins > b.wins;
+            if (a.first != b.first) return a.first < b.first;
+            return a.name < b.name;
+        });
+        for (const Total& t : list) {
+            if (data.weekRaces.size() >= static_cast<std::size_t>(Protocol3::kMaxLeagueRows)) break;
+            Protocol3::LeagueRow row;
+            row.name = t.name.substr(0, 32);
+            row.points = static_cast<std::uint16_t>(std::min(t.points, 65535)); row.wins = static_cast<std::uint16_t>(std::min(t.wins, 65535)); row.races = static_cast<std::uint16_t>(std::min(t.races, 65535));
+            data.weekRaces.push_back(row);
+        }
+    }
     return data;
 }
 }

@@ -38,6 +38,11 @@ struct MainMenuInfo
     std::function<SDL_Texture*(double, SDL_Rect&)> craftFrame;
     bool reducedMotion = false;
     std::function<void(Sound)> sound;   // the game's interface sounds (null = silent)
+    // The modern flow puts online first: onlineLabel renames the big button (RACE NOW), pitch is the line under it (the evening race; pitchLive colours it), and goals are
+    // the online goals under that (text, done; a finished goal is drawn dim with a tick).
+    std::string onlineLabel, pitch;
+    bool pitchLive = false;
+    std::vector<std::pair<std::string, bool>> goals;
 };
 
 enum class Choice { eNone, eOnline, eOffline, eLeaderboards, eGarage, eTutorial, eSettings, eBack, eQuitRequested, eQuickRace, eReplays };
@@ -60,13 +65,14 @@ struct ResultsInfo
     bool levelUp = false;
     float levelProgress = 0.0f;                           // 0..1 on the level bar
     bool online = false;                                  // offers RETURN TO LOBBY as well
+    std::string raceNowLabel;                             // when not empty, a first button that goes straight into an online race (RACE ONLINE after an offline race, RACE NOW after an online one)
     std::string againLabel;                               // when not empty, what the RACE AGAIN button says (racing a saved race: "RACE THE REPLAY AGAIN")
     bool again = false;                                   // the modern flow, offline: RACE AGAIN (the same track, laps and weapons) and CHOOSE ANOTHER TRACK
     bool reducedMotion = false;
     std::function<void(Sound)> sound;
 };
 
-enum class ResultsChoice { eNone, eLobby, eMainMenu, eQuitRequested, eAgain, eNewRace };
+enum class ResultsChoice { eNone, eLobby, eMainMenu, eQuitRequested, eAgain, eNewRace, eRaceNow };
 
 // Runs until a door is chosen (or, with frameLimit >= 0, for that many frames, all parts shown at once). Same event and logical-size rules as RunMainMenu.
 ResultsChoice RunResults(SDL_Window* window, SDL_Renderer* renderer, const ResultsInfo& info, int frameLimit, int restoreW, int restoreH);

@@ -27,6 +27,7 @@
 #include "../Authority/CraftNames.h"
 #include "GhostRun.h"
 #include "ReplayGhosts.h"
+#include "RaceEvents.h"
 #include "ReplayLibrary.h"
 #include "ReplayRecorder.h"
 #include "../Authority/ReplayFormat.h"
@@ -95,6 +96,9 @@
 
 // Who drove each slot of the replay about to be shown (set where the names are known, taken by startReplayFile): the "Following ..." message and the craft cycling name the racer.
 static std::vector<std::string> g_nextReplayNames;
+// Set by the main menu's RACE NOW and the results card's RACE ONLINE / RACE NOW: the online screen then joins the best open race, or hosts one, by itself.
+static bool g_raceNowRequest = false;
+static bool g_raceNowFallback = false;   // set by the online screen when RACE NOW found nobody to race: the caller starts a practice race against saved races instead
 static bool g_raceAgainstReplay = false;                 // set by the replay browser for the replay it is about to start: race against its players (as ghosts) instead of watching
 static ReplayGhostField g_replayField;                   // the players of the replay being raced; empty in every other race
 static std::vector<MR_MainCharacter*> g_fieldCrafts;     // their crafts, made on first use (only drawn, never part of the level)
@@ -1763,7 +1767,7 @@ struct MusicState
 MusicState gMusicState;
 
 // What the last race earned, for the results screen: set when a race finishes, read by RunPostRaceScreen.
-struct RewardView { bool valid = false; HoverNetProfile::Reward reward; HoverNetProfile::Profile profile; };
+struct RewardView { bool valid = false; bool tutorial = false; HoverNetProfile::Reward reward; HoverNetProfile::Profile profile; };
 RewardView gRewardView;
 
 std::string ProfilePath() { return ConfigDirPath() + "/profile"; }
@@ -4745,6 +4749,9 @@ PostRaceChoice RunPostRaceScreen(SDL2GraphicsBackend& graphics, MR_VideoBuffer& 
             if (!names.empty()) info.unlocked = "Unlocked: " + names;
         }
         info.online = pWasOnline;
+#if defined(HOVERNET_GAME2_PLAYER) && defined(HOVERNET_AUTH)
+        if (!gRewardView.tutorial) info.raceNowLabel = pWasOnline ? "RACE NOW" : "RACE ONLINE";   // not after the tutorial lap: that is its own screen
+#endif
         info.again = ModernMenus() && !pWasOnline;   // the modern flow, offline: RACE AGAIN and CHOOSE ANOTHER TRACK come first
         info.reducedMotion = LoadReducedMotion();
         info.sound = [](HoverNetRml::Sound sound) {
@@ -4756,6 +4763,7 @@ PostRaceChoice RunPostRaceScreen(SDL2GraphicsBackend& graphics, MR_VideoBuffer& 
         const HoverNetRml::ResultsChoice picked = HoverNetRml::RunResults(graphics.GetWindow(), graphics.GetRenderer(), info, std::getenv("HOVERNET_TEST_RML") != nullptr ? -1 : pFrameLimit, kWidth, kHeight);   // the scripted-input test lets the screen run until its script has acted
         switch (picked) {
         case HoverNetRml::ResultsChoice::eLobby: return PostRaceChoice::eOnlineLobby;
+        case HoverNetRml::ResultsChoice::eRaceNow: g_raceNowRequest = true; return PostRaceChoice::eOnlineLobby;
         case HoverNetRml::ResultsChoice::eMainMenu: return PostRaceChoice::eMainMenu;
         case HoverNetRml::ResultsChoice::eAgain: return PostRaceChoice::eRestartRace;
         case HoverNetRml::ResultsChoice::eNewRace: return PostRaceChoice::eNewLocalRace;
@@ -9460,7 +9468,7 @@ bool RunLeaderboards(SDL2GraphicsBackend& graphics, int pFrameLimit, const std::
                 if (server.RecordsLoaded()) signature += "|r" + std::to_string(server.Records().boards.size()) + server.Records().track + std::to_string(server.Records().laps);
                 if (server.WinnersLoaded()) signature += "|w" + std::to_string(server.Winners().size());
                 if (server.RecordBreaksLoaded()) signature += "|b" + std::to_string(server.RecordBreaks().size());
-                if (server.LeagueLoaded()) signature += "|l" + server.League().month + std::to_string(server.League().standings.size());
+                if (server.LeagueLoaded()) signature += "|l" + server.League().month + std::to_string(server.League().standings.size()) + "w" + std::to_string(server.League().weekRaces.size());
                 if (refresh || signature != shown) {
                     shown = signature;
                     watchers.clear();
@@ -9540,6 +9548,9 @@ bool RunLeaderboards(SDL2GraphicsBackend& graphics, int pFrameLimit, const std::
                             f.push_back(heading(monthLabel(lg.month) + (lg.month == lg.currentMonth ? " so far" : "")));
                             if (lg.standings.empty()) f.push_back(note("Nobody has scored yet."));
                             for (std::size_t i = 0; i < lg.standings.size(); ++i) { const Protocol3::LeagueRow& r = lg.standings[i]; f.push_back(row("", std::to_string(i + 1) + ".  " + r.name + "   " + std::to_string(r.points) + " point" + (r.points == 1 ? "" : "s"), std::to_string(r.wins) + " win" + (r.wins == 1 ? "" : "s") + ", " + std::to_string(r.races) + " race" + (r.races == 1 ? "" : "s"), "")); }
+                            f.push_back(heading("Most races this week"));
+                            if (lg.weekRaces.empty()) f.push_back(note("Nobody has finished a counting race this week yet. The week starts on Monday (UTC)."));
+                            for (std::size_t i = 0; i < lg.weekRaces.size(); ++i) { const Protocol3::LeagueRow& r = lg.weekRaces[i]; f.push_back(row("", std::to_string(i + 1) + ".  " + r.name + "   " + std::to_string(r.races) + " race" + (r.races == 1 ? "" : "s"), std::to_string(r.wins) + " win" + (r.wins == 1 ? "" : "s"), "")); }
                             f.push_back(heading("Winners of earlier months"));
                             if (lg.pastWinners.empty()) f.push_back(note("No month has finished yet."));
                             for (const Protocol3::LeagueMonthWinner& w : lg.pastWinners) f.push_back(note(w.name.empty() ? monthLabel(w.month) + ":  nobody scored" : monthLabel(w.month) + ":  " + w.name + "  (" + std::to_string(w.points) + " points)"));
@@ -9833,6 +9844,15 @@ bool RunLeaderboards(SDL2GraphicsBackend& graphics, int pFrameLimit, const std::
                         ImGui::TextDisabled("%d win%s, %d race%s", r.wins, r.wins == 1 ? "" : "s", r.races, r.races == 1 ? "" : "s");
                     }
                     ImGui::Spacing();
+                    HoverNetSectionHeading("Most races this week");
+                    if (lg.weekRaces.empty()) ImGui::TextDisabled("Nobody has finished a counting race this week yet. The week starts on Monday (UTC).");
+                    for (std::size_t i = 0; i < lg.weekRaces.size(); ++i) {
+                        const Protocol3::LeagueRow& r = lg.weekRaces[i];
+                        ImGui::Text("%zu.  %s   %d race%s", i + 1, r.name.c_str(), r.races, r.races == 1 ? "" : "s");
+                        ImGui::SameLine(ImGui::GetContentRegionMax().x - 190.0f);
+                        ImGui::TextDisabled("%d win%s", r.wins, r.wins == 1 ? "" : "s");
+                    }
+                    ImGui::Spacing();
                     HoverNetSectionHeading("Winners of earlier months");
                     if (lg.pastWinners.empty()) ImGui::TextDisabled("No month has finished yet.");
                     for (const Protocol3::LeagueMonthWinner& w : lg.pastWinners) {
@@ -10082,6 +10102,16 @@ AuthScreenResult RunAuthServerScreen(SDL2GraphicsBackend& graphics, OnlineLobby&
     // Test hook: with HOVERNET_TEST_AUTH_SERVER=host:port the screen hosts a one-player race by itself once connected; never set in normal play.
     int testStep = testServer != nullptr ? 2 : 0;
 
+    // RACE NOW (the main menu's big button, the results card, and the lobby's own button): join the best open race, or host one on the track of the day; the host starts it
+    // by itself shortly after the first other player arrives, and when nobody comes the screen is left and the caller starts a practice race against saved races instead.
+    struct RaceNow { bool on = false, asked = false, acted = false, hosting = false; Uint32 since = 0, hostSince = 0, twoSince = 0; std::string note; } raceNow;
+    const bool raceNowTest = std::getenv("HOVERNET_TEST_RACENOW") != nullptr;   // test hooks (scripts/test-race-now.sh): start in Race now, with short waits and a chosen track
+    raceNow.on = g_raceNowRequest || raceNowTest;
+    g_raceNowRequest = false;
+    const Uint32 kRaceNowListWaitMs = raceNowTest ? 800 : 1500;
+    const Uint32 kRaceNowStartDelayMs = std::getenv("HOVERNET_TEST_RACENOW_START_MS") != nullptr ? static_cast<Uint32>(std::atoi(std::getenv("HOVERNET_TEST_RACENOW_START_MS"))) : 15000;
+    const Uint32 kRaceNowGiveUpMs = std::getenv("HOVERNET_TEST_RACENOW_GIVEUP_MS") != nullptr ? static_cast<Uint32>(std::atoi(std::getenv("HOVERNET_TEST_RACENOW_GIVEUP_MS"))) : 30000;
+
     // Test hook (scripts/test-online-screen-clicks.sh): real SDL mouse events are pushed at the on-screen position of the HOST A RACE button and
     // the dialog's create button, so the test proves they answer an actual click (HOVERNET_TEST_AUTH_CLICKS=host:port); never set in normal play.
     int clickStep = 0, clickFrame = 0, clickHold = 0;
@@ -10255,6 +10285,56 @@ AuthScreenResult RunAuthServerScreen(SDL2GraphicsBackend& graphics, OnlineLobby&
             }
             else if (!trackDownload.Active()) { ready = true; break; }
         }
+        if (raceNow.on && nameKnown) {
+            const OnlineLobby::State st = lobby.GetState();
+            const Uint32 nowMs = SDL_GetTicks();
+            if (st == OnlineLobby::State::eBrowsing) {
+                if (!raceNow.asked) { raceNow.asked = true; raceNow.since = nowMs; raceNow.note = "Looking for a race..."; lobby.Refresh(); }
+                else if (!raceNow.acted && nowMs - raceNow.since > kRaceNowListWaitMs) {
+                    raceNow.acted = true;
+                    const HoverNetEvents::Event evening = HoverNetEvents::Now(static_cast<std::int64_t>(std::time(nullptr)));
+                    const Protocol3::RaceInfo* best = nullptr;
+                    for (const Protocol3::RaceInfo& r : lobby.Races()) {
+                        if (r.started || r.joined >= r.players || r.joined < 1) continue;
+                        const bool better = best == nullptr || (evening.live && r.track == evening.track && best->track != evening.track) || (r.track == best->track && r.joined > best->joined) || (!evening.live && r.joined > best->joined);
+                        if (better) best = &r;
+                    }
+                    if (best != nullptr) { raceNow.note = "Joining a race on " + best->track + "..."; if (raceNowTest) { std::printf("RACENOWTEST joining %s\n", best->track.c_str()); std::fflush(stdout); } joinListedRace(*best); }
+                    else {
+                        const std::string track = std::getenv("HOVERNET_TEST_RACENOW_TRACK") != nullptr ? std::getenv("HOVERNET_TEST_RACENOW_TRACK") : evening.track;   // everybody who hosts uses the track of the day, so the people who arrive meet
+                        const TrackEntry* hostEntry = Tracks().Get(Tracks().Find(track));
+                        if (hostEntry != nullptr) {
+                            raceNow.hosting = true; raceNow.hostSince = nowMs;
+                            raceNow.note = "Nobody is racing yet: you are hosting " + track + ".";
+                            if (raceNowTest) { std::printf("RACENOWTEST hosting %s\n", track.c_str()); std::fflush(stdout); }
+                            lobby.Host(track, std::getenv("HOVERNET_TEST_RACENOW_SEATS") != nullptr ? std::max(1, std::min(8, std::atoi(std::getenv("HOVERNET_TEST_RACENOW_SEATS")))) : players, std::getenv("HOVERNET_TEST_RACENOW_LAPS") != nullptr ? std::max(1, std::min(10, std::atoi(std::getenv("HOVERNET_TEST_RACENOW_LAPS")))) : 3, std::getenv("HOVERNET_TEST_RACENOW_NOWEAPONS") == nullptr, "");
+                        }
+                        else raceNow.on = false;
+                    }
+                }
+            }
+            else if (st == OnlineLobby::State::eWaiting && raceNow.hosting && lobby.IsHost()) {
+                const std::size_t members = lobby.GetRoster().members.size();
+                if (members >= 2) {
+                    if (raceNow.twoSince == 0) raceNow.twoSince = nowMs;
+                    const Uint32 waited = nowMs - raceNow.twoSince;
+                    if (members >= 8 || waited >= kRaceNowStartDelayMs) { raceNow.on = false; if (raceNowTest) { std::printf("RACENOWTEST starting with %zu players\n", members); std::fflush(stdout); } lobby.StartRace(); }
+                    else raceNow.note = "Starting in " + std::to_string((kRaceNowStartDelayMs - waited + 999) / 1000) + " s (" + std::to_string(members) + " players)";
+                }
+                else {
+                    raceNow.twoSince = 0;
+                    const Uint32 waited = nowMs - raceNow.hostSince;
+                    if (waited >= kRaceNowGiveUpMs) {   // nobody came: practice against the players of saved races
+                        raceNow.on = false; g_raceNowFallback = true;
+                        if (raceNowTest) { std::printf("RACENOWTEST giving up: nobody came\n"); std::fflush(stdout); }
+                        lobby.Cancel();
+                        result = AuthScreenResult::eBack; running = false;
+                    }
+                    else raceNow.note = "Waiting for other players: " + std::to_string((kRaceNowGiveUpMs - waited + 999) / 1000) + " s. The race starts when one joins.";
+                }
+            }
+            else if (st == OnlineLobby::State::eFailed) raceNow.on = false;
+        }
         if (lobby.GetState() == OnlineLobby::State::eBrowsing && !chatFocusedOnce) { chatFocusedOnce = true; focusChat = true; }   // ready to type
         if (std::getenv("HOVERNET_TEST_AUTH_STARTCLICK") != nullptr && lobby.GetState() == OnlineLobby::State::eWaiting && lobby.IsHost()) {
             // Test hook (scripts/test-start-race.sh): wait for a second player, show that the race does not start by itself, then press
@@ -10363,7 +10443,7 @@ AuthScreenResult RunAuthServerScreen(SDL2GraphicsBackend& graphics, OnlineLobby&
             static bool sOpened = false;
             if (!sOpened) { sOpened = true; (std::string(std::getenv("HOVERNET_TEST_AUTH_POPUP")) == "private" ? requestPrivatePopup : requestHostPopup) = true; }
         }
-        if (testStep == 2 && std::getenv("HOVERNET_TEST_AUTH_BROWSE") == nullptr && std::getenv("HOVERNET_TEST_AUTH_SPECTATE") == nullptr && lobby.GetState() == OnlineLobby::State::eBrowsing) { lobby.Host(Tracks().Get(0) != nullptr ? Tracks().Get(0)->mName : "ClassicH", std::getenv("HOVERNET_TEST_AUTH_PLAYERS") != nullptr ? std::max(1, std::min(8, std::atoi(std::getenv("HOVERNET_TEST_AUTH_PLAYERS")))) : 1, 1, false, ""); testStep = 3; }
+        if (testStep == 2 && !raceNow.on && !raceNow.acted && std::getenv("HOVERNET_TEST_AUTH_BROWSE") == nullptr && std::getenv("HOVERNET_TEST_AUTH_SPECTATE") == nullptr && lobby.GetState() == OnlineLobby::State::eBrowsing) { lobby.Host(Tracks().Get(0) != nullptr ? Tracks().Get(0)->mName : "ClassicH", std::getenv("HOVERNET_TEST_AUTH_PLAYERS") != nullptr ? std::max(1, std::min(8, std::atoi(std::getenv("HOVERNET_TEST_AUTH_PLAYERS")))) : 1, 1, false, ""); testStep = 3; }
 
 #ifdef HOVERNET_HAVE_RMLUI
         if (rml) {
@@ -10477,6 +10557,7 @@ AuthScreenResult RunAuthServerScreen(SDL2GraphicsBackend& graphics, OnlineLobby&
                 else if (e.id == "retry") { showCard = false; autoPending = true; autoAttempt = false; connectingFrames = 0; problem.clear(); lobby.Close(); }
                 else if (e.id == "official") { settings = AuthServerSettings(); AuthServerSettings official; SaveAuthServerSettings(official); showCard = false; autoPending = true; autoAttempt = false; connectingFrames = 0; problem.clear(); lobby.Close(); }
                 else if (e.id == "race") { if (e.index >= 0 && e.index < static_cast<int>(rRaces.size())) selectedRaceId = rRaces[static_cast<std::size_t>(e.index)].id; }
+                else if (e.id == "racenow") { raceNow = RaceNow(); raceNow.on = true; }
                 else if (e.id == "join") { if (const Protocol3::RaceInfo* r = pickedRace()) if (!r->started && r->joined < r->players) joinListedRace(*r); }
                 else if (e.id == "watch") { if (const Protocol3::RaceInfo* r = pickedRace()) watchListedRace(*r); }
                 else if (e.id == "cancelwatch") lobby.CancelQueuedWatch();
@@ -10579,7 +10660,7 @@ AuthScreenResult RunAuthServerScreen(SDL2GraphicsBackend& graphics, OnlineLobby&
                 rml->SetClass("listpanel", "hide", rWaiting);
                 rml->SetClass("userspanel", "hide", rWaiting);
                 // the top row: list, details, actions
-                std::string sig = std::to_string(static_cast<int>(rState)) + "|" + std::to_string(selectedRaceId) + "|" + lobby.Notice() + "|" + problem + "|" + std::to_string(lobby.QueuedWatchId()) + "|" + hostedCode + "|" + std::to_string(trackDownload.Active());
+                std::string sig = std::to_string(static_cast<int>(rState)) + "|" + std::to_string(selectedRaceId) + "|" + lobby.Notice() + "|" + problem + "|" + std::to_string(lobby.QueuedWatchId()) + "|" + raceNow.note + "|" + hostedCode + "|" + std::to_string(trackDownload.Active());
                 for (const auto& r : rRaces) sig += "|" + std::to_string(r.id) + ":" + std::to_string(r.joined) + (r.started ? "s" : "w");
                 if (rWaiting) { sig += "|" + lobby.Ack().track + std::to_string(lobby.Ack().laps) + std::to_string(lobby.Ack().raceId); for (const auto& m : lobby.GetRoster().members) sig += "|" + std::to_string(m.first) + m.second; }
                 if (sig != rSigTop) {
@@ -10625,7 +10706,8 @@ AuthScreenResult RunAuthServerScreen(SDL2GraphicsBackend& graphics, OnlineLobby&
                     }
                     else { details = "<p class=\"note\">Select a race in the list to see its track, laps, weapons and players, or host your own.</p>"; rml->SetClass("detailsbody", "nomap", true); }
                     if (!rWaiting) {
-                        const bool canJoin = picked != nullptr && !picked->started && picked->joined < picked->players;
+                                        actions += "<button class=\"act big\" data-id=\"racenow\">RACE NOW</button><div class=\"gap\"></div>";
+        const bool canJoin = picked != nullptr && !picked->started && picked->joined < picked->players;
                         const TrackEntry* joinTrack = picked != nullptr ? Tracks().Get(Tracks().Find(picked->track)) : nullptr;
                         const bool needsDownload = joinTrack != nullptr && !joinTrack->mInstalled && joinTrack->mHasDownload;
                         actions += std::string("<button class=\"act big") + (canJoin ? "" : " disabled") + "\" data-id=\"join\">" + (needsDownload ? "Download &amp; Join" : "Join Game") + "</button>";
@@ -10633,6 +10715,7 @@ AuthScreenResult RunAuthServerScreen(SDL2GraphicsBackend& graphics, OnlineLobby&
                         else actions += std::string("<button class=\"act quiet") + (picked != nullptr ? "" : " disabled") + "\" data-id=\"watch\">Watch Race</button>";
                         actions += "<div class=\"gap\"></div><button class=\"act big\" data-id=\"host\">HOST A RACE</button><button class=\"act quiet\" data-id=\"private\">Join a private race</button>";
                     }
+                    if (raceNow.on && !raceNow.note.empty()) actions += "<p class=\"accent\">" + E(raceNow.note) + "</p>";
                     if (!lobby.Notice().empty() || !problem.empty()) actions += "<div class=\"gap\"></div>" + (lobby.Notice().empty() ? std::string() : "<p class=\"accent\">" + E(lobby.Notice()) + "</p>") + (problem.empty() ? std::string() : "<p class=\"accent\">" + E(problem) + "</p>");
                     actions += "<div class=\"gap\"></div><button class=\"act quiet back\" data-id=\"back\">Back to Menu</button>";
 #ifdef HOVERNET_WEB
@@ -11405,18 +11488,16 @@ MenuChoice RunMainMenu(SDL2GraphicsBackend& graphics, MR_VideoBuffer& buffer, MR
 #ifndef __EMSCRIPTEN__
         info.showQuit = true;
 #endif
-        if (ModernMenus()) {   // the Continue card: the last local race, if its track is on this computer
-            const HostPrefs last = LoadLocalRacePrefs();
-            const TrackEntry* lastTrack = Tracks().Get(last.mTrackIndex);
-            if (lastTrack != nullptr && lastTrack->mInstalled) {
-                PersonalBests bests;
-                bests.Load(ConfigDirPath() + "/personal_bests");
-                info.continueTrack = lastTrack->mName;
-                info.continueDetail = std::to_string(last.mLaps) + (last.mLaps == 1 ? " lap" : " laps") + (last.mWeapons ? "  -  weapons on" : "  -  weapons off");
-                const long long lap = bests.LapBest(lastTrack->mName);
-                if (lap > 0) { char t[32]; FormatRaceTime(static_cast<MR_SimulationTime>(lap), t, sizeof(t)); info.continueDetail += std::string("  -  best lap ") + t; }
-            }
-            info.offlineLabel = "CHOOSE A TRACK";
+        if (ModernMenus()) {   // online first: RACE NOW is the big button, the evening race is announced under it, and the offline door is the practice door
+            info.onlineLabel = "RACE NOW";
+            info.offlineLabel = "PRACTICE OFFLINE";
+#if defined(HOVERNET_AUTH)
+            const HoverNetEvents::Event evening = HoverNetEvents::Now(static_cast<std::int64_t>(std::time(nullptr)));
+            info.pitch = HoverNetEvents::Describe(evening);
+            info.pitchLive = evening.live;
+            for (const HoverNetProfile::Goal& goal : profile.Goals(static_cast<long>(std::time(nullptr) / 86400)))
+                info.goals.push_back({goal.text + (goal.claimed ? "" : "  (" + std::to_string(goal.done) + "/" + std::to_string(goal.target) + ", +" + std::to_string(goal.xp) + " XP)"), goal.claimed});
+#endif
         }
         info.sound = [](HoverNetRml::Sound sound) {
             if (std::getenv("HOVERNET_TEST_RML") != nullptr) { std::printf("RMLTEST sound %s\n", sound == HoverNetRml::Sound::eHover ? "hover" : sound == HoverNetRml::Sound::eClick ? "click" : "back"); std::fflush(stdout); }
@@ -11485,7 +11566,7 @@ MenuChoice RunMainMenu(SDL2GraphicsBackend& graphics, MR_VideoBuffer& buffer, MR
         const HoverNetRml::Choice picked = HoverNetRml::RunMainMenu(graphics.GetWindow(), graphics.GetRenderer(), info, pFrameLimit, kWidth, kHeight);
         if (rmlCraftTexture != nullptr) SDL_DestroyTexture(rmlCraftTexture);
         switch (picked) {
-        case HoverNetRml::Choice::eOnline: return MenuChoice::eOnlineLobby;
+        case HoverNetRml::Choice::eOnline: if (ModernMenus()) g_raceNowRequest = true; return MenuChoice::eOnlineLobby;
         case HoverNetRml::Choice::eOffline: return MenuChoice::eLocalPlay;
         case HoverNetRml::Choice::eQuickRace: return MenuChoice::eQuickRace;
         case HoverNetRml::Choice::eLeaderboards: return MenuChoice::eLeaderboards;
@@ -13159,6 +13240,29 @@ int RunClient(int argc, char** argv)
 #endif
 
 #ifdef HOVERNET_GAME2_PLAYER
+    // RACE NOW found nobody to race: the players of the newest saved race become ghosts in a practice race (the track and laps of that race), or, with no saved race, a plain practice
+    // race on the track of the day. Says why, so nobody thinks the online race is under way. True when a race was loaded.
+    auto raceNowFallback = [&]() -> bool {
+        ReplayLibrary library(ConfigDirPath() + "/replays");
+        int tried = 0;
+        for (const ReplayLibrary::Entry& entry : library.List()) {
+            if (!entry.valid || entry.players < 1 || tried >= 3) continue;
+            ++tried;
+            g_raceAgainstReplay = true;
+            g_nextReplayNames = entry.names;
+            bool fatal = false;
+            const std::string error = startReplayFile(entry.path, 0, fatal, "race");
+            g_raceAgainstReplay = false;
+            if (error.empty()) { if (std::getenv("HOVERNET_TEST_RACENOW") != nullptr) { std::printf("RACENOWTEST practice against a saved race\n"); std::fflush(stdout); } session.AddMessage("Nobody else is online right now: you are racing the players of a saved race. This one counts as practice."); return true; }
+            if (fatal) return false;
+        }
+        const HoverNetEvents::Event today = HoverNetEvents::Now(static_cast<std::int64_t>(std::time(nullptr)));
+        g_replayField.Clear();
+        if (!loadLocalRace(today.track, 3, true)) return false;
+        if (std::getenv("HOVERNET_TEST_RACENOW") != nullptr) { std::printf("RACENOWTEST practice race on %s\n", today.track.c_str()); std::fflush(stdout); }
+        session.AddMessage("Nobody else is online right now: this is a practice race.");
+        return true;
+    };
     // The main menu and what it leads to (a local race, the online lobby, Watch a Replay, settings, controls, how to play). Returns true when a race
     // or replay is set up, false when the player quit (or loading failed: mainMenuFailed). Used at start-up and whenever a menu says "main menu".
     bool mainMenuFailed = false;
@@ -13198,8 +13302,11 @@ int RunClient(int argc, char** argv)
             }
             else if (choice == MenuChoice::eOnlineLobby) {
                 if (!enterOnlineMultiplayer()) {
-                    std::printf("Lobby skipped or unavailable; returning to the main menu\n");
-                    pickingMode = !g_QuitConfirmed;
+                    if (g_raceNowFallback) { g_raceNowFallback = false; pickingMode = !raceNowFallback(); }   // nobody came: practice against saved races
+                    else {
+                        std::printf("Lobby skipped or unavailable; returning to the main menu\n");
+                        pickingMode = !g_QuitConfirmed;
+                    }
                 }
             }
             else if (choice == MenuChoice::eWatchReplay) {
@@ -14161,6 +14268,7 @@ int RunClient(int argc, char** argv)
             finishAnnounced = false; resultsPending = false;
             if (!resetRaceSession()) { running = false; break; }
             if (!enterOnlineMultiplayer()) {
+                if (g_raceNowFallback) { g_raceNowFallback = false; if (!raceNowFallback()) toMainMenu = true; wasOnlineConnected = false; continue; }
                 // The lobby was left (or the server could not be reached): back to the main menu, not out of the game.
                 if (g_QuitConfirmed) { running = false; break; }
                 toMainMenu = true;
@@ -14707,7 +14815,9 @@ int RunClient(int argc, char** argv)
                     result.online = result.online || (auth.active && !auth.spectator);
 #endif
                     result.tutorial = tutorial.Active();
+                    result.day = static_cast<long>(std::time(nullptr) / 86400);
                     gRewardView.reward = profile.Apply(result);
+                    gRewardView.tutorial = tutorial.Active();
                     if (tutorial.Active()) {
                         const HoverNetProfile::Reward graduate = profile.Unlock(HoverNetProfile::eTutorialGraduate);
                         gRewardView.reward.unlocked.insert(gRewardView.reward.unlocked.end(), graduate.unlocked.begin(), graduate.unlocked.end());
@@ -14776,7 +14886,8 @@ int RunClient(int argc, char** argv)
                     finishAnnounced = false; resultsPending = false;
                     if (!resetRaceSession()) running = false;
                     else if (!enterOnlineMultiplayer()) {
-                        if (g_QuitConfirmed) running = false; else toMainMenu = true;   // the lobby was left: main menu, not out of the game
+                        if (g_raceNowFallback) { g_raceNowFallback = false; if (!raceNowFallback()) toMainMenu = true; }
+                        else if (g_QuitConfirmed) running = false; else toMainMenu = true;   // the lobby was left: main menu, not out of the game
                     }
                     wasOnlineConnected = onlineClient.IsConnected();
                     continue;
@@ -15034,7 +15145,7 @@ int RunClient(int argc, char** argv)
                                 const std::size_t count = g_replayField.runs.size();
                                 while (g_fieldCrafts.size() < count) {
                                     MR_MainCharacter* craft = MR_MainCharacter::New(ghostLaps, FALSE);
-                                    if (craft != nullptr) { craft->AddRenderer(); craft->SetHoverId(static_cast<int>(g_fieldCrafts.size()) % 8); }
+                                    if (craft != nullptr) { craft->AddRenderer(); craft->SetHoverId(1 + static_cast<int>(g_fieldCrafts.size()) % 7); }
                                     g_fieldCrafts.push_back(craft);
                                 }
                                 for (std::size_t i = 0; i < count; ++i) {

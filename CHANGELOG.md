@@ -4,6 +4,17 @@ All notable changes to HoverNet. Versions are the `vX.Y.Z` git tags the release
 pipelines build from. See [Releasing](docs/releasing.md) for how a release is made
 and how to roll one back.
 
+## 2.3.86 - 2026-11-20
+
+_Released at the owner's request. Run on this build (Linux, headless): the profile, race events, league (with the week's table), league checks and tabs, replay share, garage unlocks, render golden, camera rule, ghost run and main menu tests, `scripts/test-race-now.sh` (hosting and giving up to a practice race against a real server; a second player joining and the race starting by itself, verified on the client), the modern-flow and menu scripts; the main menu was looked at. Not looked at: the results card, the weekly table and the minimap icons on screen. Not run: the web build, Windows, the evening race against a live server. The test bot reports DIVERGED on a race of 8 seats that starts with 2 players (the client verifies every tick); not investigated._
+
+- **Online first** ([docs/online-push.md](docs/online-push.md)): the main menu's big button is **RACE NOW** (it joins the best open race, or hosts one on the track of the day that starts by itself 15 seconds after the first other player arrives; with nobody there after 30 seconds it starts a practice race against the players of a saved race), the offline door is the smaller **PRACTICE OFFLINE**, and the Continue card is gone. The lobby has a RACE NOW button too.
+- **Evening race**: every day at 19:00 UTC a race on one of five official tracks is announced under the big button; during the thirty minutes after, RACE NOW prefers it.
+- **Online goals**: finish a race online today (+100 XP), finish five this week (+300), win one this week (+200), shown on the main menu and paid on the results card. **Offline races earn half the XP.**
+- **The results card** offers RACE ONLINE (after an offline race) or RACE NOW (after an online one) as its first button.
+- **Most races this week** on the Monthly league tab of Leaderboards: who finished the most counting races since Monday 00:00 UTC (the same checks as the league: two or more players on different devices finished). The server sends it with the league answer (`weekStart`, `weekRaces`), so game and server should be updated together.
+- **Ghosts on the minimap** when racing a saved race: every ghost craft has an icon on the minimap (icons 1 to 7, never your own).
+
 ## 2.3.85 - 2026-11-19
 
 _Released at the owner's request. Run on this build (Linux, headless): a race against a two-player replay finished with the test hook, the results card looked at (3 players in the field, button reads RACE THE REPLAY AGAIN); the render golden, camera-rule, replay ghosts, ghost run, replay library screen and main-menu tests (passed). Not run: a race where a ghost really finishes ahead of you (the card's count of ghosts ahead is simple but was not exercised), the rest of the test suite, the web build, Windows._
