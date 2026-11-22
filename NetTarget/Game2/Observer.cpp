@@ -1,4 +1,4 @@
-// HoverNet modification notice: Modified for HoverNet; latest recorded change 2026-11-20.
+// HoverNet modification notice: Modified for HoverNet; latest recorded change 2026-11-22.
 // See repository history for authorship and detailed changes.
 // Observer.cpp
 //
@@ -1413,14 +1413,11 @@ void MR_Observer::Render3DView( const MR_ClientSession* pSession, const MR_MainC
          }
 
          // Ghost crafts (a recorded run or the players of a replay being raced) are marked too, so you know where they are.
-         std::vector<const MR_MainCharacter*> lGhostMarks( mExtraGhosts );
-         if( mGhost != NULL )
+         // (No local object with a destructor here: MSVC does not allow one in a function that uses __try.)
+         const size_t lNbGhostMarks = mExtraGhosts.size() + ( mGhost != NULL ? 1 : 0 );
+         for( size_t lGhostIndex = 0; lGhostIndex < lNbGhostMarks; lGhostIndex++ )
          {
-            lGhostMarks.push_back( mGhost );
-         }
-         for( size_t lGhostIndex = 0; lGhostIndex < lGhostMarks.size(); lGhostIndex++ )
-         {
-            const MR_MainCharacter* lGhostCraft = lGhostMarks[ lGhostIndex ];
+            const MR_MainCharacter* lGhostCraft = ( lGhostIndex < mExtraGhosts.size() ) ? mExtraGhosts[ lGhostIndex ] : mGhost;
             if( lGhostCraft != NULL && lGhostCraft != pViewingCharacter && lNbIcons > 0 )
             {
                int lX = lGhostCraft->mPosition.mX;

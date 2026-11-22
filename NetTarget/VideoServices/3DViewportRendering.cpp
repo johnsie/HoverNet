@@ -1,4 +1,4 @@
-// HoverNet modification notice: Modified for HoverNet; latest recorded change 2026-11-19.
+// HoverNet modification notice: Modified for HoverNet; latest recorded change 2026-11-22.
 // See repository history for authorship and detailed changes.
 // 3DViewportRendering.cpp
 //
@@ -26,6 +26,7 @@
 
 #include "3DViewport.h"
 #include "../Util/Profiler.h"
+#include <algorithm>
 
 // The fixed-point rasterizer (4096- and 16384-scaled coordinates) was written for 32-bit wraparound:
 // far off-screen geometry overflows these products, and the rendered result depends on them wrapping.
