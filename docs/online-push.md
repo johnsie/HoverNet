@@ -11,7 +11,7 @@ practice and learning a track are offline) as the smaller door.
   **15 seconds after the first other player arrives** (at once with eight players); the host can still press Start Race earlier.
 - **Nobody comes:** after **30 seconds** alone the screen is left and a **practice race** starts: the players of the newest saved race (see
   [ghosts.md](ghosts.md)) become ghosts, or with no saved race a plain practice race on the track of the day. It says so, and it counts as practice (half XP, no league).
-- The main menu's big button only opens the lobby (it does not auto-join); the lobby has no RACE NOW button. The results card's RACE NOW / RACE ONLINE still runs the flow above.
+- The main menu's big button only opens the lobby (it does not auto-join); the lobby has no RACE NOW button. The results card has no RACE NOW / RACE ONLINE button either.
 - Hooks for tests: `HOVERNET_TEST_RACENOW=1` (start in Race now), `_TRACK`, `_START_MS`, `_GIVEUP_MS`. Test: `scripts/test-race-now.sh`.
 
 ## The evening race
@@ -29,7 +29,7 @@ the server: during the window RACE NOW prefers a race on that track, and a host 
 
 ## The results card
 
-After an offline race the first button is **RACE ONLINE**, after an online race **RACE NOW**; both go straight into RACE NOW (RACE AGAIN and the lobby step back).
+The results card has no RACE NOW / RACE ONLINE button (removed 2026-11-23).
 The tutorial's card has neither.
 
 ## Not done

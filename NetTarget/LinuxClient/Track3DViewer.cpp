@@ -4750,7 +4750,7 @@ PostRaceChoice RunPostRaceScreen(SDL2GraphicsBackend& graphics, MR_VideoBuffer& 
         }
         info.online = pWasOnline;
 #if defined(HOVERNET_GAME2_PLAYER) && defined(HOVERNET_AUTH)
-        if (!gRewardView.tutorial) info.raceNowLabel = pWasOnline ? "RACE NOW" : "RACE ONLINE";   // not after the tutorial lap: that is its own screen
+        // no RACE NOW / RACE ONLINE button on the results card (owner, 2026-11-23): raceNowLabel stays empty, the card hides the button
 #endif
         info.again = ModernMenus() && !pWasOnline;   // the modern flow, offline: RACE AGAIN and CHOOSE ANOTHER TRACK come first
         info.reducedMotion = LoadReducedMotion();

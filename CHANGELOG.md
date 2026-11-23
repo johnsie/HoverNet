@@ -6,9 +6,9 @@ and how to roll one back.
 
 ## 2.3.87 - 2026-11-23
 
-_Released at the owner's request, GitHub Actions not waited for. Run on this build (Linux, headless): the full local ctest suite (see the result in the release message). Not run: the Windows runner checks (the runner did not answer on 192.168.10.210:2222), the web build, a look at the lobby on screen._
+_Released at the owner's request, GitHub Actions not waited for. Pushed to GitLab only, at the owner's request, before the checks the release rules ask for were finished. Run on this build (Linux, headless): it compiles, and the full local ctest suite was started but not finished when this was pushed (23 of 175 tests had passed, none failed). Not run: the rest of the suite, the Windows runner checks (the runner did not answer on 192.168.10.210:2222), GitHub Actions, the web build, a look at the lobby and results card on screen._
 
-- **The main menu's RACE NOW button now just opens the lobby** (it no longer joins or hosts a race by itself), and the **lobby's own RACE NOW button is gone**. The results card's RACE NOW / RACE ONLINE still joins or hosts a race by itself.
+- **The main menu's RACE NOW button now just opens the lobby** (it no longer joins or hosts a race by itself), and the **lobby's own RACE NOW button is gone**. The **results card's RACE NOW / RACE ONLINE button is gone too**.
 
 ## 2.3.86 - 2026-11-20
 
