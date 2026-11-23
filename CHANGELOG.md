@@ -4,6 +4,12 @@ All notable changes to HoverNet. Versions are the `vX.Y.Z` git tags the release
 pipelines build from. See [Releasing](docs/releasing.md) for how a release is made
 and how to roll one back.
 
+## 2.3.87 - 2026-11-23
+
+_Released at the owner's request, GitHub Actions not waited for. Run on this build (Linux, headless): the full local ctest suite (see the result in the release message). Not run: the Windows runner checks (the runner did not answer on 192.168.10.210:2222), the web build, a look at the lobby on screen._
+
+- **The main menu's RACE NOW button now just opens the lobby** (it no longer joins or hosts a race by itself), and the **lobby's own RACE NOW button is gone**. The results card's RACE NOW / RACE ONLINE still joins or hosts a race by itself.
+
 ## 2.3.86 - 2026-11-20
 
 _Released at the owner's request. Run on this build (Linux, headless): the profile, race events, league (with the week's table), league checks and tabs, replay share, garage unlocks, render golden, camera rule, ghost run and main menu tests, `scripts/test-race-now.sh` (hosting and giving up to a practice race against a real server; a second player joining and the race starting by itself, verified on the client), the modern-flow and menu scripts; the main menu was looked at. Not looked at: the results card, the weekly table and the minimap icons on screen. Not run: the web build, Windows, the evening race against a live server. The test bot reports DIVERGED on a race of 8 seats that starts with 2 players (the client verifies every tick); not investigated._

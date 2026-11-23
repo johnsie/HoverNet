@@ -10102,7 +10102,7 @@ AuthScreenResult RunAuthServerScreen(SDL2GraphicsBackend& graphics, OnlineLobby&
     // Test hook: with HOVERNET_TEST_AUTH_SERVER=host:port the screen hosts a one-player race by itself once connected; never set in normal play.
     int testStep = testServer != nullptr ? 2 : 0;
 
-    // RACE NOW (the main menu's big button, the results card, and the lobby's own button): join the best open race, or host one on the track of the day; the host starts it
+    // RACE NOW (the results card): join the best open race, or host one on the track of the day; the host starts it
     // by itself shortly after the first other player arrives, and when nobody comes the screen is left and the caller starts a practice race against saved races instead.
     struct RaceNow { bool on = false, asked = false, acted = false, hosting = false; Uint32 since = 0, hostSince = 0, twoSince = 0; std::string note; } raceNow;
     const bool raceNowTest = std::getenv("HOVERNET_TEST_RACENOW") != nullptr;   // test hooks (scripts/test-race-now.sh): start in Race now, with short waits and a chosen track
@@ -10557,7 +10557,6 @@ AuthScreenResult RunAuthServerScreen(SDL2GraphicsBackend& graphics, OnlineLobby&
                 else if (e.id == "retry") { showCard = false; autoPending = true; autoAttempt = false; connectingFrames = 0; problem.clear(); lobby.Close(); }
                 else if (e.id == "official") { settings = AuthServerSettings(); AuthServerSettings official; SaveAuthServerSettings(official); showCard = false; autoPending = true; autoAttempt = false; connectingFrames = 0; problem.clear(); lobby.Close(); }
                 else if (e.id == "race") { if (e.index >= 0 && e.index < static_cast<int>(rRaces.size())) selectedRaceId = rRaces[static_cast<std::size_t>(e.index)].id; }
-                else if (e.id == "racenow") { raceNow = RaceNow(); raceNow.on = true; }
                 else if (e.id == "join") { if (const Protocol3::RaceInfo* r = pickedRace()) if (!r->started && r->joined < r->players) joinListedRace(*r); }
                 else if (e.id == "watch") { if (const Protocol3::RaceInfo* r = pickedRace()) watchListedRace(*r); }
                 else if (e.id == "cancelwatch") lobby.CancelQueuedWatch();
@@ -10706,7 +10705,6 @@ AuthScreenResult RunAuthServerScreen(SDL2GraphicsBackend& graphics, OnlineLobby&
                     }
                     else { details = "<p class=\"note\">Select a race in the list to see its track, laps, weapons and players, or host your own.</p>"; rml->SetClass("detailsbody", "nomap", true); }
                     if (!rWaiting) {
-                                        actions += "<button class=\"act big\" data-id=\"racenow\">RACE NOW</button><div class=\"gap\"></div>";
         const bool canJoin = picked != nullptr && !picked->started && picked->joined < picked->players;
                         const TrackEntry* joinTrack = picked != nullptr ? Tracks().Get(Tracks().Find(picked->track)) : nullptr;
                         const bool needsDownload = joinTrack != nullptr && !joinTrack->mInstalled && joinTrack->mHasDownload;
@@ -11566,7 +11564,7 @@ MenuChoice RunMainMenu(SDL2GraphicsBackend& graphics, MR_VideoBuffer& buffer, MR
         const HoverNetRml::Choice picked = HoverNetRml::RunMainMenu(graphics.GetWindow(), graphics.GetRenderer(), info, pFrameLimit, kWidth, kHeight);
         if (rmlCraftTexture != nullptr) SDL_DestroyTexture(rmlCraftTexture);
         switch (picked) {
-        case HoverNetRml::Choice::eOnline: if (ModernMenus()) g_raceNowRequest = true; return MenuChoice::eOnlineLobby;
+        case HoverNetRml::Choice::eOnline: return MenuChoice::eOnlineLobby;
         case HoverNetRml::Choice::eOffline: return MenuChoice::eLocalPlay;
         case HoverNetRml::Choice::eQuickRace: return MenuChoice::eQuickRace;
         case HoverNetRml::Choice::eLeaderboards: return MenuChoice::eLeaderboards;
