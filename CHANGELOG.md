@@ -4,6 +4,13 @@ All notable changes to HoverNet. Versions are the `vX.Y.Z` git tags the release
 pipelines build from. See [Releasing](docs/releasing.md) for how a release is made
 and how to roll one back.
 
+## 2.3.88 - 2026-11-24
+
+_Released at the owner's request, pushed to GitLab only (GitHub Actions not waited for). Run on this build (Linux): the sanitizer (ASan/UBSan) build was rebuilt and 12 tests passed under it, including the spectator, client, reconnect, observer and factory tests. Also, the full normal local suite finished on 2.3.87 after it was tagged: 173 of 175 passed, and the two that failed there (HoverNetAllTracksMultiplayer, HoverNetRmlMenu) passed when run on their own (cause not investigated). Not run on this exact build: the full normal suite, the full sanitizer suite, the Windows runner checks, the web build._
+
+- **Fixed a memory leak** reported by the sanitizer job on GitHub (HoverNetAuthClientSpectate): the bitmap registry in `ObjFacTools/ResBitmap.cpp` was never freed when the object plugin was unloaded. No change to the game's behaviour.
+- **CI:** the full sanitizer job has 150 minutes instead of 60 (it was cancelled at the limit with 35 tests left).
+
 ## 2.3.87 - 2026-11-23
 
 _Released at the owner's request, GitHub Actions not waited for. Pushed to GitLab only, at the owner's request, before the checks the release rules ask for were finished. Run on this build (Linux, headless): it compiles, and the full local ctest suite was started but not finished when this was pushed (23 of 175 tests had passed, none failed). Not run: the rest of the suite, the Windows runner checks (the runner did not answer on 192.168.10.210:2222), GitHub Actions, the web build, a look at the lobby and results card on screen._
