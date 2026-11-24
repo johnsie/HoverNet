@@ -1,4 +1,4 @@
-// HoverNet modification notice: Modified for HoverNet; latest recorded change 2026-11-09.
+// HoverNet modification notice: Modified for HoverNet; latest recorded change 2026-11-24.
 // See repository history for authorship and detailed changes.
 // ResBitmap.cpp
 //
@@ -212,8 +212,10 @@ MR_ResBitmap::SubBitmap::SubBitmap()
 
 // Every bitmap that exists, so that the true-colour copies can all be built in the background when the palette is set, instead of each one the first time
 // it is drawn (a large texture takes tens of milliseconds, which was a visible hitch every time a new one came into view).
-static std::mutex&                     RegistryMutex() { static std::mutex* m = new std::mutex; return *m; }
-static std::vector<MR_ResBitmap*>&     Registry()      { static std::vector<MR_ResBitmap*>* r = new std::vector<MR_ResBitmap*>; return *r; }
+// Plain function-local statics, not heap objects that are never freed: the plugin is unloaded with the factory, and an unfreed registry showed up as a leak
+// in the sanitizer run of the spectator test (3 allocations). They are destroyed after the colour worker (Worker() makes them first), which joins its thread.
+static std::mutex&                     RegistryMutex() { static std::mutex m; return m; }
+static std::vector<MR_ResBitmap*>&     Registry()      { static std::vector<MR_ResBitmap*> r; return r; }
 static std::atomic<int>                gsWorkerGeneration( 0 );
 
 struct ColourWorker
@@ -248,7 +250,7 @@ struct ColourWorker
 #endif
    }
 };
-static ColourWorker& Worker() { static ColourWorker w; return w; }
+static ColourWorker& Worker() { RegistryMutex(); Registry(); static ColourWorker w; return w; }
 
 static std::atomic<bool> gsColourOn( false );
 static std::atomic<int>  gsColourVersion( 0 );

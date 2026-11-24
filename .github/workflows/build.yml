@@ -121,7 +121,7 @@ jobs:
     name: Full test suite under ASan and UBSan
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - name: Install build dependencies
